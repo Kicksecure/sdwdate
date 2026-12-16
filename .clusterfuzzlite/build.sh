@@ -40,16 +40,21 @@ export LC_ALL=C
 
 cd -- "${SRC}/sdwdate"
 
+## Put the pinned portable CPython 3.13.5 the Dockerfile installed (via dist-ai's
+## shared installer, with pyinstaller + atheris) FIRST on PATH, so pyinstaller
+## runs under 3.13.5 and the onefile bundles it -- the SAME interpreter users run
+## (Debian Trixie). The deps below install into that interpreter.
+export PATH="/opt/python/bin:${PATH}"
+
 ## The harnesses import dateutil + requests (url_to_unixtime) at load time;
-## install them into the builder so pyinstaller can bundle them.
+## install them so pyinstaller can bundle them. sdwdate-specific runtime deps,
+## pinned to Debian Trixie (python3-dateutil 2.9.0-4, python3-requests
+## 2.32.3+dfsg-5+deb13u1) so the fuzzers exercise the SAME parser code our users
+## run. Bump in lockstep when Trixie updates these.
 ##
-## --no-cache-dir: idiomatic for this one-shot OSS-Fuzz builder container -- the
-## pip cache is never reused across builds, so caching only bloats the layer. It
-## is not a supply-chain control; the version pins below are.
-##
-## Versions pinned to Debian Trixie (python3-dateutil 2.9.0-4,
-## python3-requests 2.32.3+dfsg-5+deb13u1) so the fuzzers exercise the SAME
-## parser code our users run. Bump in lockstep when Trixie updates these.
+## --no-cache-dir: idiomatic for this one-shot builder container -- the pip cache
+## is never reused across builds, so caching only bloats the layer. Not a
+## supply-chain control; the version pins are.
 python3 -m pip install --quiet --no-cache-dir \
   'python-dateutil==2.9.0' \
   'requests==2.32.3'
