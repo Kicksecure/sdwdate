@@ -43,8 +43,9 @@ def data_to_http_time(data):
         http_time = data.headers["Date"]
     except KeyError:
         print('HTTP header has no Date field.', file=sys.stderr)
-        ## TODO: Run HTTP header data through sanitize-string?
-        print('HTTP header data:\n{}'.format(data), file=sys.stderr)
+        ## ascii() neutralizes terminal escape sequences in the
+        ## server-controlled header bytes before they reach stderr/journal.
+        print('HTTP headers:\n{}'.format(ascii(dict(data.headers))), file=sys.stderr)
         sys.exit(2)
 
     ## Test ###################
@@ -58,14 +59,14 @@ def data_to_http_time(data):
         print('HTTP header date string too short.', file=sys.stderr)
         print('HTTP header date length: {}'.format(http_time_string_length), file=sys.stderr)
         print('HTTP header data:\n{}'.format(data), file=sys.stderr)
-        print('HTTP header date value: "{}"'.format(http_time), file=sys.stderr)
+        print('HTTP header date value: {}'.format(ascii(http_time)), file=sys.stderr)
         sys.exit(2)
 
     if http_time_string_length > 100:
         print('HTTP header date string too long.', file=sys.stderr)
         print('HTTP header date length: {}'.format(http_time_string_length), file=sys.stderr)
         print('HTTP header data:\n{}'.format(data), file=sys.stderr)
-        print('HTTP header date value: "{}"'.format(http_time), file=sys.stderr)
+        print('HTTP header date value: {}'.format(ascii(http_time)), file=sys.stderr)
         sys.exit(2)
 
     return http_time
@@ -77,7 +78,7 @@ def unixtime_sanity_check(data, http_time, parsed_unixtime):
     except ValueError:
         print('parsed_unixtime conversion failed!', file=sys.stderr)
         print('data: {}'.format(data), file=sys.stderr)
-        print('http_time: {}'.format(http_time), file=sys.stderr)
+        print('http_time: {}'.format(ascii(http_time)), file=sys.stderr)
         print('parsed_unixtime: {}'.format(parsed_unixtime), file=sys.stderr)
         print('parsed_unixtime not numeric!', file=sys.stderr)
         sys.exit(3)
@@ -85,7 +86,7 @@ def unixtime_sanity_check(data, http_time, parsed_unixtime):
     if unixtime_digit <= 0:
         print('parsed_unixtime is negative!', file=sys.stderr)
         print('data: {}'.format(data), file=sys.stderr)
-        print('http_time: {}'.format(http_time), file=sys.stderr)
+        print('http_time: {}'.format(ascii(http_time)), file=sys.stderr)
         print('parsed_unixtime: {}'.format(parsed_unixtime), file=sys.stderr)
         print('parsed_unixtime not numeric!', file=sys.stderr)
         sys.exit(3)
@@ -96,7 +97,7 @@ def unixtime_sanity_check(data, http_time, parsed_unixtime):
     if unixtime_string_length_is > unixtime_string_length_max:
         print('parsed_unixtime conversion failed!', file=sys.stderr)
         print('data: {}'.format(data), file=sys.stderr)
-        print('http_time: {}'.format(http_time), file=sys.stderr)
+        print('http_time: {}'.format(ascii(http_time)), file=sys.stderr)
         print('parsed_unixtime: {}'.format(parsed_unixtime), file=sys.stderr)
         print('unixtime_string_length_is: {}'.format(unixtime_string_length_is), file=sys.stderr)
         print('unixtime_string_length_max: {}'.format(unixtime_string_length_max), file=sys.stderr)
@@ -104,6 +105,12 @@ def unixtime_sanity_check(data, http_time, parsed_unixtime):
         sys.exit(4)
 
     return parsed_unixtime
+
+def close_response_body(response, *args, **kwargs):
+    ## Requests invokes response hooks before preparing the next redirect.
+    ## Closing here keeps both redirect and terminal bodies unread.
+    response.close()
+    return response
 
 def request_data_from_remote_server(socket_ip, socket_port, url):
     ## https://gist.github.com/jefftriplett/9748036
@@ -117,11 +124,15 @@ def request_data_from_remote_server(socket_ip, socket_port, url):
     }
 
     try:
-        data = requests.get(url, proxies=proxies)
+        data = requests.get(
+            url,
+            proxies=proxies,
+            stream=True,
+            hooks={'response': close_response_body}
+        )
 
-    ## TODO: test
     except Exception as e:
-        print('connect error: {}'.format(e) , file=sys.stderr)
+        print('connect error: {}'.format(ascii(str(e))), file=sys.stderr)
         sys.exit(5)
 
     return data
@@ -143,8 +154,10 @@ def http_time_to_parsed_unixtime(data, http_time):
     except (ValueError, OverflowError, TypeError, decimal.DecimalException) as e:
         print('Parsing http_time from server failed!', file=sys.stderr)
         print('HTTP header data:\n{}'.format(data), file=sys.stderr)
-        print('http_time: {}'.format(http_time), file=sys.stderr)
-        print('dateutil error: {}'.format(e), file=sys.stderr)
+        print('http_time: {}'.format(ascii(http_time)), file=sys.stderr)
+        ## The dateutil exception message embeds the raw, server-controlled
+        ## http_time; ascii() neutralizes it before it reaches stderr/journal.
+        print('dateutil error: {}'.format(ascii(str(e))), file=sys.stderr)
         sys.exit(6)
 
     ## Test ##################################
@@ -164,7 +177,7 @@ def parse_command_line_parameters():
 
     ## IndexError: too few args. ValueError: a non-numeric port from int().
     except (IndexError, ValueError) as e:
-        print("Parsing command line parameter failed. | e: {}".format(e), file=sys.stderr)
+        print("Parsing command line parameter failed. | e: {}".format(ascii(str(e))), file=sys.stderr)
         print("sys.argv:", str(sys.argv), file=sys.stderr)
         sys.exit(7)
 
@@ -173,7 +186,7 @@ def parse_command_line_parameters():
 def output_unixtime(data, http_time, parsed_unixtime, unixtime, verbosity):
     if verbosity == "true":
         print('data: {}'.format(data), file=sys.stderr)
-        print('http_time: {}'.format(http_time), file=sys.stderr)
+        print('http_time: {}'.format(ascii(http_time)), file=sys.stderr)
         print('parsed_unixtime: {}'.format(parsed_unixtime), file=sys.stderr)
     print('{}'.format(unixtime))
 

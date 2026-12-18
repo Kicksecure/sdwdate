@@ -47,6 +47,28 @@ fi
 mkdir --parents -- /run/sdwdate
 chown --recursive -- sdwdate:sdwdate /run/sdwdate
 
+## Keep root-created suspend state outside the directory writable by sdwdate.
+suspend_state_dir=/run/sdwdate-suspend
+if [ -L "${suspend_state_dir}" ] || { [ -e "${suspend_state_dir}" ] && ! [ -d "${suspend_state_dir}" ]; }; then
+   output_cmd_func "ERROR - ${suspend_state_dir} is not a trusted directory."
+   exit 4
+fi
+install --directory --mode=0700 --owner=root --group=root -- "${suspend_state_dir}"
+
+create_suspend_marker() {
+   local marker_path="${suspend_state_dir}/$1"
+   if python3 -c \
+      'import os, sys; fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600); os.close(fd)' \
+      "${marker_path}" 2>/dev/null ; then
+      true
+   elif [ -f "${marker_path}" ] && ! [ -L "${marker_path}" ]; then
+      true
+   else
+      output_cmd_func "ERROR - Refusing unsafe suspend marker ${marker_path}."
+      exit 4
+   fi
+}
+
 ## First stop sdwdate, then stop Tor.
 ## Should sdwdate fetch time during run of this script, it would log
 ## unnecessary fetching errors.
@@ -55,9 +77,9 @@ output_cmd_func "INFO - Checking if sdwdate systemd unit is running..."
 if systemctl --no-pager status sdwdate >/dev/null ; then
    output_cmd_func "INFO - Yes, sdwdate is running."
 
-   output_cmd_func "INFO - Creating /run/sdwdate/sdwdate_was_running.status..."
-   touch -- /run/sdwdate/sdwdate_was_running.status
-   output_cmd_func "INFO - Done, created /run/sdwdate/sdwdate_was_running.status."
+   output_cmd_func "INFO - Creating ${suspend_state_dir}/sdwdate_was_running.status..."
+   create_suspend_marker sdwdate_was_running.status
+   output_cmd_func "INFO - Done, created ${suspend_state_dir}/sdwdate_was_running.status."
 
    output_cmd_func "INFO - Stopping sdwdate..."
    systemctl --no-pager stop sdwdate
@@ -87,9 +109,9 @@ output_cmd_func "INFO - Checking if tor systemd unit is running..."
 if systemctl --no-pager status tor >/dev/null ; then
    output_cmd_func "INFO - Yes, tor is running."
 
-   output_cmd_func "INFO - Creating /run/sdwdate/tor_was_running.status..."
-   touch -- /run/sdwdate/tor_was_running.status
-   output_cmd_func "INFO - Done, created /run/sdwdate/tor_was_running.status."
+   output_cmd_func "INFO - Creating ${suspend_state_dir}/tor_was_running.status..."
+   create_suspend_marker tor_was_running.status
+   output_cmd_func "INFO - Done, created ${suspend_state_dir}/tor_was_running.status."
 
    output_cmd_func "INFO - Stopping Tor..."
    systemctl --no-pager stop tor

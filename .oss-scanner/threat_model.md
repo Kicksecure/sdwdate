@@ -119,6 +119,18 @@ handles data fetched from a network source. Especially important is
 configuration, etc., are less important, but may still be useful when
 determining the impact of a vulnerability.
 
+## CI security scope
+
+CI workflows follow [Threat model A](https://github.com/org-ai-assisted/developer-meta-files/blob/ai/agents/security.md#threat-model-a-ci-workflows)
+and [GitHub Actions policy G-A-004](https://github.com/org-ai-assisted/developer-meta-files/blob/ai/agents/github-actions.md).
+First-party reusable workflows within the same trust boundary intentionally
+track `@ai` rather than pinned commit SHAs to simplify centralized updates.
+Compromise or malicious modification of these trusted internal references is
+out of scope. Findings solely concerning the lack of SHA pinning for these
+references are accepted risks, including the Coverity consumer workflow.
+This exception does not extend to third-party actions or production runtime
+security.
+
 ## Environment
 
 sdwdate will always run on a Debian 13 machine, with the default

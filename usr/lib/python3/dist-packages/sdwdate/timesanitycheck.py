@@ -34,7 +34,7 @@ def time_consensus_sanity_check(unixtime):
 
     try:
         controller = connect()
-    except BaseException:
+    except Exception:
         status = "error"
         error = "Could not open Tor control connection. error: " + \
             str(sys.exc_info()[0])
@@ -45,7 +45,7 @@ def time_consensus_sanity_check(unixtime):
             "consensus/valid-after")
         consensus_valid_until_str = controller.get_info(
             "consensus/valid-until")
-    except BaseException:
+    except Exception:
         status = "error"
         error = "Could not request from Tor control connection. error: " + \
             str(sys.exc_info()[0])
@@ -53,7 +53,7 @@ def time_consensus_sanity_check(unixtime):
 
     try:
         controller.close()
-    except BaseException:
+    except Exception:
         # Connection may already be gone.
         pass
 
@@ -73,10 +73,10 @@ def time_consensus_sanity_check(unixtime):
             status = "fast"
         else:
             pass
-    except BaseException:
+    except Exception:
         try:
             controller.close()
-        except BaseException:
+        except Exception:
             # Connection may already be gone.
             pass
         error = "Unexpected error: " + str(sys.exc_info()[0])
@@ -117,7 +117,7 @@ def static_time_sanity_check(unixtime_to_validate):
         error = "none"
 
         return status, error
-    except BaseException:
+    except Exception:
         status = "error"
         error = str(sys.exc_info()[0])
         return status, error

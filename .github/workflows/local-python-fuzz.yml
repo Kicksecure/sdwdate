@@ -47,7 +47,7 @@ concurrency:
 
 jobs:
   clusterfuzzlite:
-    uses: org-ai-assisted/developer-meta-files/.github/workflows/reusable-clusterfuzzlite.yml@master
+    uses: org-ai-assisted/developer-meta-files/.github/workflows/reusable-clusterfuzzlite.yml@ai
     with:
       fuzz-seconds-batch: ${{ github.event.inputs.fuzz_seconds || '600' }}
     permissions:

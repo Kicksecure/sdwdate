@@ -37,17 +37,13 @@ true "START: $0"
 mkdir --parents -- "/run/sdwdate"
 chown --recursive -- "sdwdate:sdwdate" "/run/sdwdate"
 
-inotifywait_subshell_fifo="$(mktemp)"
-safe-rm --force -- "${inotifywait_subshell_fifo}"
-mkfifo -- "${inotifywait_subshell_fifo}"
-
-{
+coproc inotifywait_subshell {
    inotifywait --quiet --recursive --monitor --event create --format "%w%f" "/run/sdwdate/" &
    wait "$!"
+}
 
-} > "${inotifywait_subshell_fifo}" &
-
-inotifywait_subshell_pid="$!"
+inotifywait_subshell_pid="${inotifywait_subshell_PID}"
+inotifywait_subshell_fd="${inotifywait_subshell[0]}"
 
 if [ -f "/run/sdwdate/request_anondate-set" ]; then
    anondate-set || true
@@ -59,6 +55,6 @@ while read -r file_name; do
       anondate-set || true
       safe-rm -f -- "/run/sdwdate/request_anondate-set"
    fi
-done < "${inotifywait_subshell_fifo}"
+done <&"${inotifywait_subshell_fd}"
 
 wait "${inotifywait_subshell_pid}"

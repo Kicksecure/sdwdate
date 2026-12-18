@@ -52,11 +52,19 @@ fi
 mkdir --parents -- /run/sdwdate
 chown --recursive -- sdwdate:sdwdate /run/sdwdate
 
-tor_restart_maybe() {
-   output_cmd_func "INFO - Checking if file /run/sdwdate/tor_was_running.status exists..."
+## Keep root-created suspend state outside the directory writable by sdwdate.
+suspend_state_dir=/run/sdwdate-suspend
+if [ -L "${suspend_state_dir}" ] || { [ -e "${suspend_state_dir}" ] && ! [ -d "${suspend_state_dir}" ]; }; then
+   output_cmd_func "ERROR - ${suspend_state_dir} is not a trusted directory."
+   exit 4
+fi
+install --directory --mode=0700 --owner=root --group=root -- "${suspend_state_dir}"
 
-   if test -f /run/sdwdate/tor_was_running.status ; then
-      output_cmd_func "INFO - Yes, file /run/sdwdate/tor_was_running.status exists."
+tor_restart_maybe() {
+   output_cmd_func "INFO - Checking if file ${suspend_state_dir}/tor_was_running.status exists..."
+
+   if test -f "${suspend_state_dir}/tor_was_running.status" ; then
+      output_cmd_func "INFO - Yes, file ${suspend_state_dir}/tor_was_running.status exists."
 
       output_cmd_func "INFO - Deleting Tor consensus files, restart Tor (and maybe vanguards)..."
       ## Without this, Tor keeps the stale Tor consensus even after restarting Tor.
@@ -64,11 +72,11 @@ tor_restart_maybe() {
       anon-consensus-del
       output_cmd_func "INFO - Done, deleted Tor consensus files, restarted Tor (and maybe vanguards)."
 
-      output_cmd_func "INFO - Deleting /run/sdwdate/tor_was_running.status..."
-      safe-rm --force -- /run/sdwdate/tor_was_running.status
-      output_cmd_func "INFO - Done, deleted /run/sdwdate/tor_was_running.status."
+      output_cmd_func "INFO - Deleting ${suspend_state_dir}/tor_was_running.status..."
+      safe-rm --force -- "${suspend_state_dir}/tor_was_running.status"
+      output_cmd_func "INFO - Done, deleted ${suspend_state_dir}/tor_was_running.status."
    else
-      output_cmd_func "INFO - No, file /run/sdwdate/tor_was_running.status did not exist, meaning we previously before suspend/hibernate did not stop Tor, therefore not starting it now."
+      output_cmd_func "INFO - No, file ${suspend_state_dir}/tor_was_running.status did not exist, meaning we previously before suspend/hibernate did not stop Tor, therefore not starting it now."
    fi
 }
 
@@ -88,13 +96,13 @@ tor_restart_maybe() {
 ## For an ISP level observer this should look like a reboot.
 
 ## Do not interfere with the clock if the sdwdate service was stopped.
-output_cmd_func "INFO - Checking if file /run/sdwdate/sdwdate_was_running.status exists..."
-if test -f /run/sdwdate/sdwdate_was_running.status ; then
-   output_cmd_func "INFO - Yes, file /run/sdwdate/sdwdate_was_running.status exists."
+output_cmd_func "INFO - Checking if file ${suspend_state_dir}/sdwdate_was_running.status exists..."
+if test -f "${suspend_state_dir}/sdwdate_was_running.status" ; then
+   output_cmd_func "INFO - Yes, file ${suspend_state_dir}/sdwdate_was_running.status exists."
 
-   output_cmd_func "INFO - Deleting /run/sdwdate/sdwdate_was_running.status..."
-   safe-rm --force -- /run/sdwdate/sdwdate_was_running.status
-   output_cmd_func "INFO - Done, deleted /run/sdwdate/sdwdate_was_running.status."
+   output_cmd_func "INFO - Deleting ${suspend_state_dir}/sdwdate_was_running.status..."
+   safe-rm --force -- "${suspend_state_dir}/sdwdate_was_running.status"
+   output_cmd_func "INFO - Done, deleted ${suspend_state_dir}/sdwdate_was_running.status."
 
    tor_restart_maybe
 
@@ -113,7 +121,7 @@ if test -f /run/sdwdate/sdwdate_was_running.status ; then
 
    exit 0
 else
-   output_cmd_func "INFO - No, file /run/sdwdate/sdwdate_was_running.status did not exist, meaning we previously before suspend/hilbernate did not stop sdwdate, therefore not starting it now."
+   output_cmd_func "INFO - No, file ${suspend_state_dir}/sdwdate_was_running.status did not exist, meaning we previously before suspend/hilbernate did not stop sdwdate, therefore not starting it now."
 fi
 
 ## Make sure Tor is restarted even if sdwdate was not running during suspend-pre.

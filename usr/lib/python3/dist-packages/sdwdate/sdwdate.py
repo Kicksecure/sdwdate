@@ -60,7 +60,7 @@ def write_status(icon, msg):
         with open(status_file_path, "w") as file_object:
             json.dump(status, file_object)
             file_object.close()
-    except BaseException:
+    except Exception:
         error_msg = "write_status unexpected error: " + str(sys.exc_info()[0])
         print(error_msg)
         return
@@ -83,7 +83,7 @@ def kill_sclockadj():
         sclockadj_process.kill()
         message = "Terminated sclockadj process."
         LOGGER.info(message)
-    except BaseException:
+    except Exception:
         message = "sclockadj process not running, ok."
         LOGGER.info(message)
 
@@ -746,9 +746,7 @@ class SdwdateClass(object):
             message += str(self.allowed_failures)
             LOGGER.info(message)
             if len(self.failed_urls) > self.allowed_failures:
-                ## TODO:
-                ## https://forums.whonix.org/t/sdwdate-and-sdwdate-gui-development-thread/1137/397
-                message = "Maximum allowed number of failures. Giving up."
+                message = translate_object("max_failures")
                 stripped_message = sanitize_string(message)
                 icon = "error"
                 status = "error"

@@ -6,6 +6,13 @@
 ## TODO-HUMAN-DEVELOPER-ONLY: Verify that the way AppArmor profile stacking is
 ## done here is correct. It looks right, but this is a very complicated and
 ## under-documented topic.
+## AI-Assisted note: the stacking is exercised by dist-ai regression guards.
+## test_apparmor_runtime_confinement.py reproduces the daemon's exact 'Cx -> &'
+## transition on an enforcing host and asserts each helper's LIVE label is
+## '<helper>//&<daemon> (enforce)' -- the component ordering the signal peer
+## rules below depend on; test_apparmor_confinement.py guards the static form
+## (Cx -> &, enforce, minimal) everywhere. These check the shape, not a human's
+## read of the stacking semantics.
 /usr/libexec/sdwdate/sdwdate flags=(attach_disconnected) {
   #include <abstractions/base>
   #include <abstractions/bash>
@@ -87,8 +94,10 @@
   @{PROC}/sys/kernel/osrelease r,
   @{PROC}/uptime r,
   @{PROC}/uptime r,
-  ## TODO: 'owner' keyword needed?
-  ## Was breaking 'touch /run/sdwdate/onion-time-script-after-boot'? (As run by onion-time-pre-script.)
+  ## Do NOT add 'owner' to these rules: 'owner' denies a confined process access
+  ## to files it does not own (verified on an enforcing trixie kernel), and these
+  ## dirs can hold entries other uids created. Plain rules allow the real
+  ## create+touch workflow here (also verified).
   ## https://forums.whonix.org/t/sdwdate-broken-on-virtualbox-whonix/12800/2
   /run/sdwdate/ rw,
   /run/sdwdate/** rw,
