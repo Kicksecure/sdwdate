@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 
 import os
 import signal
+import selectors
 import shlex
 import time
 import subprocess
@@ -26,9 +27,43 @@ from .timesanitycheck import time_consensus_sanity_check
 from .timesanitycheck import static_time_sanity_check
 
 
-def run_command(i, url_to_unixtime_command, remote):
-    timeout_seconds = 120
+# How many bytes we should read and store from a child process, max.
+OUTPUT_CAP_BYTES = 64 * 1024
 
+
+def read_process_output(process, timeout_seconds):
+    selector = selectors.DefaultSelector()
+    selector.register(process.stdout, selectors.EVENT_READ, "out")
+    selector.register(process.stderr, selectors.EVENT_READ, "err")
+    captured = {"out": b"", "err": b""}
+    deadline = time.monotonic() + timeout_seconds
+    timed_out = False
+    try:
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            ready = selector.select(timeout=remaining)
+            if not ready:
+                timed_out = True
+                break
+            for key, _mask in ready:
+                chunk = key.fileobj.read(65536)
+                if not chunk:
+                    # EOF on this stream.
+                    selector.unregister(key.fileobj)
+                    continue
+                tag = key.data
+                room = OUTPUT_CAP_BYTES - len(captured[tag])
+                if room > 0:
+                    captured[tag] += chunk[:room]
+    finally:
+        selector.close()
+    return captured["out"], captured["err"], timed_out
+
+
+def run_command(i, url_to_unixtime_command, remote, timeout_seconds=120):
     # Avoid Popen shell=True.
     url_to_unixtime_command = shlex.split(url_to_unixtime_command)
 
@@ -40,17 +75,19 @@ def run_command(i, url_to_unixtime_command, remote):
         stderr=PIPE
     )
 
+    temp1 = b""
+    temp2 = b""
+
     try:
-        process.wait(timeout_seconds)
-        # Process already terminated before timeout.
-        print("remote_times.py: i: " + str(i) + " | done")
-        status = "done"
-    except subprocess.TimeoutExpired:
-        print("remote_times.py: i: " + str(i) + " | timeout_network")
-        status = "timeout"
-        # Timeout hit. Kill process.
-        process.kill()
-    except BaseException:
+        temp1, temp2, timed_out = read_process_output(process, timeout_seconds)
+        if timed_out:
+            print("remote_times.py: i: " + str(i) + " | timeout_network")
+            status = "timeout"
+            process.kill()
+        else:
+            print("remote_times.py: i: " + str(i) + " | done")
+            status = "done"
+    except Exception:
         error_message = str(sys.exc_info()[0])
         status = "error"
         print(
@@ -61,9 +98,14 @@ def run_command(i, url_to_unixtime_command, remote):
         )
         process.kill()
 
-    # Do not return from this function until killing of the process is
-    # complete.
-    process.wait()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        # Child supposedly exited or was killed but is still hanging around,
+        # not worth hanging sdwdate over.
+        pass
+    process.stdout.close()
+    process.stderr.close()
 
     end_unixtime = time.time()
     took_time = end_unixtime - start_unixtime
@@ -72,30 +114,9 @@ def run_command(i, url_to_unixtime_command, remote):
     # No other reason for rounding.
     took_time = round(took_time, 2)
 
-    temp1 = b""
-    temp2 = b""
-
-    try:
-        # bytes
-        temp1, temp2 = process.communicate(timeout=2)
-    except subprocess.TimeoutExpired:
-        print("remote_times.py: i: " + str(i) + " | timeout_read")
-        status = "error"
-    except BaseException:
-        error_message = str(sys.exc_info()[0])
-        status = "error"
-        print(
-            "remote_times.py: i: " +
-            str(i) +
-            " | timeout_read unknown error. sys.exc_info: " +
-            error_message
-        )
-        # No need to use process.kill().
-        # Was already terminated by itself or killed above.
-
     try:
         stdout = temp1.decode().strip()
-    except BaseException:
+    except Exception:
         error_message = str(sys.exc_info()[0])
         print(
             "remote_times.py: i: " +
@@ -107,7 +128,7 @@ def run_command(i, url_to_unixtime_command, remote):
 
     try:
         stderr = temp2.decode().strip()
-    except BaseException:
+    except Exception:
         error_message = str(sys.exc_info()[0])
         print(
             "remote_times.py: i: " +
@@ -174,7 +195,7 @@ def check_remote(i, pools, remote, process, status, end_unixtime, took_time, std
         try:
             # cast str unixtime_maybe to int remote_unixtime
             remote_unixtime = int(unixtime_maybe)
-        except BaseException:
+        except Exception:
             status = "error"
             error_message = str(sys.exc_info()[0])
             print("* ERROR: Could not cast to int. error_message: " + error_message)
@@ -203,10 +224,10 @@ def check_remote(i, pools, remote, process, status, end_unixtime, took_time, std
         message = "* exit_code: " + str(process.returncode)
         print(message)
         if not stdout_string_length_is > unixtime_string_length_max:
-            message = "* stdout: " + str(stdout)
+            message = "* stdout: " + ascii(stdout)
             print(message)
         if not stderr_length_is > stderr_string_length_max:
-            message = "* stderr: " + stderr
+            message = "* stderr: " + ascii(stderr)
             print(message)
         message = "* remote_status: " + str(status)
         print(message)

@@ -37,6 +37,6 @@ concurrency:
 
 jobs:
   dist-ai-fuzz:
-    uses: org-ai-assisted/developer-meta-files/.github/workflows/reusable-dist-ai-tests.yml@master
+    uses: org-ai-assisted/developer-meta-files/.github/workflows/reusable-dist-ai-tests.yml@ai
     with:
       categories: '--fuzz'

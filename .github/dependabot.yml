@@ -1,14 +1,13 @@
 ---
+## propagation: manual
 ## SPDX-FileCopyrightText: ENCRYPTED SUPPORT LLC <adrelanos@kicksecure.com>
 ## SPDX-License-Identifier: AGPL-3.0-or-later
 
-## TODO: Shouldn't this be absent from the primary repo?
-
 ## AI-Assisted
 
-## Managed by pkg_update_consumer_workflows / pkg_install_dependabot_yml.
-## Byte-identical across consumers; do not hand-edit.
-## See agents/github-actions-consumer-templates.md.
+## Hand-maintained. Dockerfile lives at .clusterfuzzlite/Dockerfile.
+## See developer-meta-files/agents/github-actions-consumer-templates.md
+## "Per-repo manual dependabot.yml".
 
 version: 2
 updates:
@@ -22,5 +21,18 @@ updates:
       include: scope
     groups:
       github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "docker"
+    directory: ".clusterfuzzlite"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "ci(deps)"
+      include: scope
+    groups:
+      docker:
         patterns:
           - "*"
