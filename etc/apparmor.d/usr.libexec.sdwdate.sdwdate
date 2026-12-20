@@ -11,8 +11,7 @@
 ## transition on an enforcing host and asserts each helper's LIVE label is
 ## '<helper>//&<daemon> (enforce)' -- the component ordering the signal peer
 ## rules below depend on; test_apparmor_confinement.py guards the static form
-## (Cx -> &, enforce, minimal) everywhere. These check the shape, not a human's
-## read of the stacking semantics.
+## (Cx -> &, enforce, minimal) everywhere.
 /usr/libexec/sdwdate/sdwdate flags=(attach_disconnected) {
   #include <abstractions/base>
   #include <abstractions/bash>
@@ -94,10 +93,6 @@
   @{PROC}/sys/kernel/osrelease r,
   @{PROC}/uptime r,
   @{PROC}/uptime r,
-  ## Do NOT add 'owner' to these rules: 'owner' denies a confined process access
-  ## to files it does not own (verified on an enforcing trixie kernel), and these
-  ## dirs can hold entries other uids created. Plain rules allow the real
-  ## create+touch workflow here (also verified).
   ## https://forums.whonix.org/t/sdwdate-broken-on-virtualbox-whonix/12800/2
   /run/sdwdate/ rw,
   /run/sdwdate/** rw,

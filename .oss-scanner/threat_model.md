@@ -68,6 +68,20 @@ are considered vulnerabilities. The first, fourth, and fifth kinds of
 vulnerabilities are considered high-severify, while the second and third kinds'
 severity depends on what files can be read and written.
 
+Additionally, behavior in the CI scripts and workflow configuration that allow
+an unauthorized GitHub user to:
+
+* Gain push access to any branch of the sdwdate repository,
+* Create new releases,
+* Exfiltrate repository secrets, or
+* Otherwise gain unauthorized access to or control of the sdwdate repository
+  that they would not be able to gain otherwise,
+
+are considered vulnerabilities. These kinds of vulnerabilities are always
+high- or critical-severity. Note that all CI resources that do not use
+SHA-pinning are controlled by the sdwdate maintainers, and are therefore not a
+supply chain attack vector.
+
 Some behaviors that are explicitly not considered vulnerabilities are:
 
 * Multiple Tor onion services cooperating to cause the daemon's machine's clock
@@ -79,6 +93,16 @@ Some behaviors that are explicitly not considered vulnerabilities are:
 * Network routing hardware and services permanently stalling time
   synchronization, for instance by refusing to allow the client to connect to
   Tor entry nodes (this is also unavoidable and is an accepted limitation).
+* CI script or workflow exploits that do not grant unauthorized access to or
+  control of the sdwdate repository (this does not grant an attacker the
+  ability to cause any real harm, except perhaps if they can make a test pass
+  that should fail, which is not considered problematic enough to consider a
+  security issue).
+* Any CI behavior that can result in repo compromise, that involves a supply
+  chain attack that depends on a lack of SHA-pinning (any kind of supply chain
+  attack here would require a maintainer compromise sufficient to directly
+  compromise the sdwdate repo, as non-SHA-pinned resources are also
+  sdwdate-maintainer-controlled).
 
 ## Dependency context and scope of review
 
@@ -118,18 +142,6 @@ handles data fetched from a network source. Especially important is
 `/usr/bin/url_to_unixtime`. Files such as AppArmor configuration, systemd
 configuration, etc., are less important, but may still be useful when
 determining the impact of a vulnerability.
-
-## CI security scope
-
-CI workflows follow [Threat model A](https://github.com/org-ai-assisted/developer-meta-files/blob/ai/agents/security.md#threat-model-a-ci-workflows)
-and [GitHub Actions policy G-A-004](https://github.com/org-ai-assisted/developer-meta-files/blob/ai/agents/github-actions.md).
-First-party reusable workflows within the same trust boundary intentionally
-track `@ai` rather than pinned commit SHAs to simplify centralized updates.
-Compromise or malicious modification of these trusted internal references is
-out of scope. Findings solely concerning the lack of SHA pinning for these
-references are accepted risks, including the Coverity consumer workflow.
-This exception does not extend to third-party actions or production runtime
-security.
 
 ## Environment
 

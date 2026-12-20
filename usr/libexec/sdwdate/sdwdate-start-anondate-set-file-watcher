@@ -37,6 +37,7 @@ true "START: $0"
 mkdir --parents -- "/run/sdwdate"
 chown --recursive -- "sdwdate:sdwdate" "/run/sdwdate"
 
+## TODO: Why not just use process substitution to let the loop read this?
 coproc inotifywait_subshell {
    inotifywait --quiet --recursive --monitor --event create --format "%w%f" "/run/sdwdate/" &
    wait "$!"
