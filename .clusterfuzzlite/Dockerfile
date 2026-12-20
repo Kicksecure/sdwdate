@@ -19,7 +19,7 @@
 ## pin to an ubuntu-24-04 tag without also forking CFLite's run image (see
 ## google/clusterfuzzlite#145 / #146). Refresh all three in one digest swap when
 ## OSS-Fuzz republishes :latest at a new ABI.
-FROM gcr.io/oss-fuzz-base/base-builder-python@sha256:9dd557a4ba0e0cdfbeabc0bb115c98896f2dab68c3e8f301abf169469b8b5ef5
+FROM gcr.io/oss-fuzz-base/base-builder-python@sha256:62215c08c04ea0ecbcde2fce8ec7f841953914a6213d7c424613d94352f06195
 
 ## The fuzz harnesses + corpus live in org-ai-assisted/dist-ai (the single
 ## source for sdwdate's test/fuzz logic), NOT this package. Clone them at build
